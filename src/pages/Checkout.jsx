@@ -1,3 +1,4 @@
+// src/pages/Checkout.jsx
 import React, { useState, useEffect } from 'react';
 import { usePaystackPayment } from 'react-paystack';
 import { ArrowLeft, CreditCard, CheckCircle, Loader2, Users, Rocket, ArrowRight } from 'lucide-react';
@@ -17,7 +18,7 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
   const selectedPlan = planPrices[plan] || planPrices.basic;
   const amount = selectedPlan.price * 100;
 
-  // ✅ Check for payment reference in URL (for redirect callback)
+  // Check for payment reference in URL (for redirect callback)
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const reference = urlParams.get('reference');
@@ -27,7 +28,6 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
       const ref = reference || trxref;
       console.log('🔍 Found payment reference in URL:', ref);
       
-      // If we found a reference, check if it was already processed
       const storedRef = localStorage.getItem('processed_payment_ref');
       if (storedRef !== ref) {
         localStorage.setItem('processed_payment_ref', ref);
@@ -67,33 +67,41 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
 
   const savePaymentToSheets = async (reference) => {
     try {
-      const response = await fetch('/api/save-payment', {
+      // ✅ GOOGLE APPS SCRIPT URL - HARDCODED
+      const apiUrl = 'https://script.google.com/macros/s/AKfycbzZ_4d6R2H5cKySZFrTMzKKE85dWaVPpzgs5ZVOww-Tn-Oh3vpILFYp2fuVCw26OOsz/exec';
+      
+      const payload = {
+        endpoint: 'save-payment',
+        sessionId: userData?.sessionId || '',
+        fullName: userData?.fullName || '',
+        businessName: userData?.businessName || '',
+        email: userData?.email || '',
+        phone: userData?.phone || '',
+        plan: selectedPlan.name,
+        amount: selectedPlan.price,
+        paymentMethod: 'paystack',
+        status: 'completed',
+        transactionRef: reference,
+        date: new Date().toISOString()
+      };
+      
+      console.log('💾 Saving payment:', payload);
+      
+      await fetch(apiUrl, {
         method: 'POST',
+        mode: 'no-cors', // ✅ Required for Google Apps Script
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId: userData?.sessionId || '',
-          fullName: userData?.fullName || '',
-          businessName: userData?.businessName || '',
-          email: userData?.email || '',
-          phone: userData?.phone || '',
-          plan: selectedPlan.name,
-          amount: selectedPlan.price,
-          paymentMethod: 'paystack',
-          status: 'completed',
-          transactionRef: reference,
-          date: new Date().toISOString()
-        })
+        body: JSON.stringify(payload)
       });
       
-      const result = await response.json();
-      console.log('Payment saved:', result);
+      console.log('✅ Payment saved successfully');
+      
     } catch (error) {
       console.error('Error saving payment:', error);
     }
   };
 
   const handlePaymentSuccess = (reference) => {
-    // ✅ Clear the URL parameters to prevent re-processing
     if (window.history && window.history.replaceState) {
       const cleanUrl = window.location.pathname;
       window.history.replaceState({}, document.title, cleanUrl);
@@ -103,7 +111,6 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
     setPaymentReference(reference);
     savePaymentToSheets(reference);
     
-    // Show funding CTA after 2 seconds
     setTimeout(() => {
       setShowFundingCTA(true);
     }, 2000);
@@ -120,7 +127,7 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
     }
   };
 
-  // ✅ Success Page
+  // Success Page
   if (paymentSuccess) {
     return (
       <div className="min-h-screen flex items-center justify-center px-4 py-20 bg-gradient-to-b from-[#0F172A] to-[#1a1a3e]">
@@ -194,7 +201,7 @@ const Checkout = ({ plan, userData, onBack, onPaymentComplete, onFundingClick })
     );
   }
 
-  // ✅ Checkout Page
+  // Checkout Page
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-20 bg-gradient-to-b from-[#0F172A] to-[#1a1a3e]">
       <div className="glass-effect rounded-2xl p-8 max-w-md w-full">
